@@ -19,10 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +100,7 @@ fun TunerScreen(
         } else {
             Text("Toque em uma nota acima para fixar a corda", fontSize = 15.sp, color = DustyPink)
         }
+        TuningSelector(tuning, onTuningChange)
     }
 }
 
@@ -242,6 +248,25 @@ private fun TuningPeg(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(note.displayName, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = textColor)
             Text("${stringNumber(stringIndex)}ª", fontSize = 13.sp, lineHeight = 15.sp, color = textColor)
+        }
+    }
+}
+
+@Composable
+private fun TuningSelector(tuning: Tuning, onChange: (Tuning) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("Afinação: ${tuning.title}") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Tuning.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.title) },
+                    onClick = {
+                        expanded = false
+                        onChange(option)
+                    },
+                )
+            }
         }
     }
 }
