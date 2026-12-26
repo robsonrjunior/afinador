@@ -2,30 +2,44 @@ package io.github.robsonrjunior.afinador.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.robsonrjunior.afinador.tuning.Note
 import io.github.robsonrjunior.afinador.tuning.Reading
 import io.github.robsonrjunior.afinador.tuning.Tuning
 import io.github.robsonrjunior.afinador.tuning.stringNumber
@@ -35,7 +49,10 @@ import io.github.robsonrjunior.afinador.ui.theme.InTuneGreen
 import io.github.robsonrjunior.afinador.ui.theme.InTuneZone
 import io.github.robsonrjunior.afinador.ui.theme.Ivory
 import io.github.robsonrjunior.afinador.ui.theme.RosewoodDark
+import io.github.robsonrjunior.afinador.ui.theme.RosewoodLight
 import io.github.robsonrjunior.afinador.ui.theme.Spruce
+import io.github.robsonrjunior.afinador.ui.theme.WoodDark
+import io.github.robsonrjunior.afinador.ui.theme.WoodMedium
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -72,6 +89,12 @@ fun TunerScreen(
             textAlign = TextAlign.Center,
             color = if (reading.inTune) InTuneGreen else Ivory,
         )
+        Headstock(reading, tuning, lockedString, onLockString)
+        if (lockedString != null) {
+            OutlinedButton(onClick = { onLockString(null) }) { Text("Voltar a detectar a corda sozinho") }
+        } else {
+            Text("Toque em uma nota acima para fixar a corda", fontSize = 15.sp, color = DustyPink)
+        }
     }
 }
 
@@ -121,6 +144,104 @@ private fun TuningNeedle(reading: Reading) {
                 color = DustyPink,
             )
             Text("apertada", fontSize = 15.sp, color = DustyPink)
+        }
+    }
+}
+
+private const val DRAWING_WIDTH = 320f
+private const val DRAWING_HEIGHT = 290f
+
+private fun pegY(stringIndex: Int) = 215f - (if (stringIndex < 3) stringIndex else 5 - stringIndex) * 70f
+private fun postX(stringIndex: Int) = if (stringIndex < 3) 118f + stringIndex * 10f else 202f - (5 - stringIndex) * 10f
+
+@Composable
+private fun Headstock(
+    reading: Reading,
+    tuning: Tuning,
+    lockedString: Int?,
+    onLockString: (Int?) -> Unit,
+) {
+    BoxWithConstraints(Modifier.widthIn(max = 380.dp).fillMaxWidth()) {
+        val unit = maxWidth / DRAWING_WIDTH
+        Canvas(Modifier.fillMaxWidth().height(unit * DRAWING_HEIGHT)) {
+            val u = size.width / DRAWING_WIDTH
+            for (stringIndex in 0..5) {
+                val y = pegY(stringIndex) * u
+                val knobX = if (stringIndex < 3) 42f else 278f
+                drawLine(DustyPink, Offset(knobX * u, y), Offset(postX(stringIndex) * u, y), 10f * u)
+            }
+            val headstock = Path().apply {
+                moveTo(92f * u, 34f * u)
+                cubicTo(114.7f * u, 38f * u, 137.3f * u, 31.3f * u, 160f * u, 14f * u)
+                cubicTo(182.7f * u, 31.3f * u, 205.3f * u, 38f * u, 228f * u, 34f * u)
+                lineTo(222f * u, 250f * u)
+                lineTo(98f * u, 250f * u)
+                close()
+            }
+            drawPath(headstock, Brush.horizontalGradient(listOf(WoodMedium, WoodDark), 92f * u, 228f * u))
+            drawRect(RosewoodDark, Offset(98f * u, 262f * u), Size(124f * u, 28f * u))
+            drawRect(Ivory, Offset(96f * u, 250f * u), Size(128f * u, 12f * u))
+            for (stringIndex in 0..5) {
+                val color = when (stringIndex) {
+                    in reading.tunedStrings -> InTuneGreen
+                    reading.stringIndex -> Ivory
+                    else -> DustyPink
+                }
+                val x = (112f + stringIndex * 19.2f) * u
+                val post = Offset(postX(stringIndex) * u, pegY(stringIndex) * u)
+                val thickness = (3.6f - stringIndex * 0.45f) * u
+                drawLine(color, Offset(x, 290f * u), Offset(x, 250f * u), thickness)
+                drawLine(color, Offset(x, 250f * u), post, thickness)
+                drawCircle(Ivory, 7f * u, post)
+            }
+        }
+        tuning.strings.forEachIndexed { stringIndex, note ->
+            TuningPeg(
+                note = note,
+                stringIndex = stringIndex,
+                active = reading.stringIndex == stringIndex,
+                locked = lockedString == stringIndex,
+                tuned = stringIndex in reading.tunedStrings,
+                onClick = { onLockString(if (lockedString == stringIndex) null else stringIndex) },
+                modifier = Modifier
+                    .offset(
+                        x = unit * (if (stringIndex < 3) 42f else 278f) - 29.dp,
+                        y = unit * pegY(stringIndex) - 29.dp,
+                    )
+                    .size(58.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TuningPeg(
+    note: Note,
+    stringIndex: Int,
+    active: Boolean,
+    locked: Boolean,
+    tuned: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val background = when {
+        tuned -> InTuneGreen
+        active || locked -> Spruce
+        else -> RosewoodLight
+    }
+    val textColor = if (tuned || active || locked) RosewoodDark else Ivory
+    val description = "${stringNumber(stringIndex)}ª corda, ${note.displayName}" + if (tuned) ", afinada" else ""
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(background)
+            .selectable(selected = locked, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(note.displayName, fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+            Text("${stringNumber(stringIndex)}ª", fontSize = 13.sp, lineHeight = 15.sp, color = textColor)
         }
     }
 }
