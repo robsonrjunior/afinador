@@ -30,7 +30,7 @@ Você precisa do Android Studio e de um celular com Android 7.0 (API 24) ou mais
 1. Clone o repositório:
 
    ```
-   git clone https://github.com/robsonrodriguesjunior/afinador.git
+   git clone https://github.com/robsonrjunior/afinador.git
    ```
 
 2. Abra a pasta no Android Studio e espere o Gradle sincronizar.
